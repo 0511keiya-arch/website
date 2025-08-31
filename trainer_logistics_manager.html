@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>トレーナーの物品管理アプリ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .container {
+            max-width: 960px;
+            margin: 2rem auto;
+            padding: 2rem;
+            background-color: #fff;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        .tabs {
+            display: flex;
+            justify-content: center;
+            border-bottom: 2px solid #e5e7eb;
+            margin-bottom: 2rem;
+        }
+        .tab-button {
+            padding: 1rem 1.5rem;
+            font-weight: 600;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+            color: #6b7280;
+        }
+        .tab-button.active {
+            color: #4f46e5;
+            border-bottom-color: #4f46e5;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .input-group {
+            margin-bottom: 1rem;
+        }
+        .input-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: #4b5563;
+        }
+        .input-group input, .input-group select, .input-group textarea {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+        }
+        .button {
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 600;
+            color: #fff;
+            background-color: #4f46e5;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .button:hover {
+            background-color: #4338ca;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1.5rem;
+        }
+        th, td {
+            padding: 1rem;
+            border-bottom: 1px solid #e5e7eb;
+            text-align: left;
+        }
+        th {
+            background-color: #f9fafb;
+            color: #1f2937;
+            font-weight: 600;
+        }
+        .alert-row {
+            background-color: #fca5a5;
+        }
+        #userIdDisplay, #logoutBtn {
+            display: none; /* Firebase関連の要素を非表示にする */
+        }
+        .photo-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 1rem;
+        }
+        .photo-card {
+            background-color: #f9fafb;
+            padding: 1rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            text-align: center;
+        }
+        .photo-card img {
+            width: 100%;
+            height: auto;
+            border-radius: 6px;
+            margin-bottom: 0.5rem;
+        }
+        .catalog-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+        .edit-btn, .delete-btn {
+            padding: 0.5rem;
+            border-radius: 4px;
+            font-size: 0.875rem;
+            cursor: pointer;
+        }
+        .edit-btn {
+            background-color: #4f46e5;
+            color: #fff;
+        }
+        .delete-btn {
+            background-color: #ef4444;
+            color: #fff;
+        }
+        .item-action-buttons {
+            display: flex;
+            gap: 0.5rem;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex flex-col items-center p-4 min-h-screen">
+
+    <div class="container">
+        <h1 class="text-3xl font-bold text-center text-gray-800 mb-6">トレーナーの物品管理アプリ</h1>
+        <div class="tabs">
+            <button class="tab-button active" data-tab="items">物品管理</button>
+            <button class="tab-button" data-tab="injuries">怪我・応急処置</button>
+            <button class="tab-button" data-tab="plan">活動計画</button>
+            <button class="tab-button" data-tab="usage">使用記録</button>
+            <button class="tab-button" data-tab="replenishment">補充記録</button>
+            <button class="tab-button" data-tab="database">データベース</button>
+            <button class="tab-button" data-tab="photo-list">全物品リスト</button>
+        </div>
+
+        <!-- 物品管理タブ -->
+        <div id="items" class="tab-content active">
+            <h2 class="text-xl font-semibold mb-4">物品管理</h2>
+            <div class="bg-gray-50 p-6 rounded-lg mb-6 shadow-inner">
+                <h3 class="text-lg font-semibold mb-2" id="itemFormTitle">在庫の追加・更新</h3>
+                <div class="input-group">
+                    <label for="itemName">物品名:</label>
+                    <input type="text" id="itemName" list="itemNamesForStock">
+                    <datalist id="itemNamesForStock"></datalist>
+                </div>
+                <div class="input-group">
+                    <label for="itemCategory">分類:</label>
+                    <input type="text" id="itemCategory">
+                </div>
+                <div class="input-group">
+                    <label for="itemQuantity">在庫数:</label>
+                    <input type="number" id="itemQuantity" min="0">
+                </div>
+                <div class="input-group">
+                    <label for="itemAlertCount">在庫アラート数:</label>
+                    <input type="number" id="itemAlertCount" min="0">
+                </div>
+                <div class="input-group">
+                    <label for="itemPrice">単価:</label>
+                    <input type="number" id="itemPrice" min="0">
+                </div>
+                <div class="input-group">
+                    <label for="itemLocation">保管場所:</label>
+                    <input type="text" id="itemLocation">
+                </div>
+                <button id="saveItemBtn" class="button">保存</button>
+                <button id="cancelItemEditBtn" class="button bg-gray-400 hover:bg-gray-500 hidden">キャンセル</button>
+            </div>
+            <h3 class="text-lg font-semibold mb-2">在庫リスト</h3>
+            <table id="itemsTable">
+                <thead>
+                    <tr>
+                        <th>物品名</th>
+                        <th>分類</th>
+                        <th>在庫数</th>
+                        <th>アラート数</th>
+                        <th>単価</th>
+                        <th>保管場所</th>
+                        <th>アクション</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <!-- 怪我・応急処置タブ -->
+        <div id="injuries" class="tab-content">
+            <h2 class="text-xl font-semibold mb-4">怪我・応急処置</h2>
+            <div class="bg-gray-50 p-6 rounded-lg mb-6 shadow-inner">
+                <div class="input-group">
+                    <label for="injuryName">怪我の種類:</label>
+                    <input type="text" id="injuryName">
+                </div>
+                <div class="input-group">
+                    <label for="requiredItems">必要な物品 (カンマ区切り):</label>
+                    <textarea id="requiredItems"></textarea>
+                </div>
+                <button id="saveInjuryBtn" class="button">怪我を保存</button>
+            </div>
+            <h3 class="text-lg font-semibold mb-2">怪我・応急処置リスト</h3>
+            <table id="injuriesTable">
+                <thead>
+                    <tr>
+                        <th>怪我の種類</th>
+                        <th>必要な物品</th>
+                        <th>アクション</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <!-- 活動計画タブ -->
+        <div id="plan" class="tab-content">
+            <h2 class="text-xl font-semibold mb-4">活動計画</h2>
+            <div class="bg-gray-50 p-6 rounded-lg mb-6 shadow-inner">
+                <div class="input-group">
+                    <label for="injuredCount">予測される怪我人の数:</label>
+                    <input type="number" id="injuredCount" min="0">
+                </div>
+                <button id="calculatePlanBtn" class="button">必要物品を計算</button>
+            </div>
+            <h3 class="text-lg font-semibold mb-2">必要な物品リスト</h3>
+            <table id="planTable">
+                <thead>
+                    <tr>
+                        <th>物品名</th>
+                        <th>必要数量</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <!-- 使用記録タブ -->
+        <div id="usage" class="tab-content">
+            <h2 class="text-xl font-semibold mb-4">使用記録</h2>
+            <div class="bg-gray-50 p-6 rounded-lg mb-6 shadow-inner">
+                <div class="input-group">
+                    <label for="usageItem">使用した物品名:</label>
+                    <input type="text" id="usageItem" list="usageItemNames">
+                    <datalist id="usageItemNames"></datalist>
+                </div>
+                <div class="input-group">
+                    <label for="usageQuantity">数量:</label>
+                    <input type="number" id="usageQuantity" min="1">
+                </div>
+                <div class="input-group">
+                    <label for="usageDate">日付:</label>
+                    <input type="date" id="usageDate">
+                </div>
+                <div class="input-group">
+                    <label for="usageType">練習/試合:</label>
+                    <select id="usageType">
+                        <option value="練習">練習</option>
+                        <option value="試合">試合</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label for="usagePerson">担当者名:</label>
+                    <input type="text" id="usagePerson">
+                </div>
+                <button id="logUsageBtn" class="button">記録</button>
+            </div>
+            <h3 class="text-lg font-semibold mb-2">使用記録リスト</h3>
+            <table id="usageTable">
+                <thead>
+                    <tr>
+                        <th>物品名</th>
+                        <th>数量</th>
+                        <th>日付</th>
+                        <th>種類</th>
+                        <th>担当者</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <!-- 補充記録タブ -->
+        <div id="replenishment" class="tab-content">
+            <h2 class="text-xl font-semibold mb-4">補充記録</h2>
+            <div class="bg-gray-50 p-6 rounded-lg mb-6 shadow-inner">
+                <div class="input-group">
+                    <label for="replenishItem">補充した物品名:</label>
+                    <input type="text" id="replenishItem" list="replenishItemNames">
+                    <datalist id="replenishItemNames"></datalist>
+                </div>
+                <div class="input-group">
+                    <label for="replenishQuantity">数量:</label>
+                    <input type="number" id="replenishQuantity" min="1">
+                </div>
+                <div class="input-group">
+                    <label for="replenishDate">日付:</label>
+                    <input type="date" id="replenishDate">
+                </div>
+                <div class="input-group">
+                    <label for="replenishPerson">担当者名:</label>
+                    <input type="text" id="replenishPerson">
+                </div>
+                <button id="logReplenishmentBtn" class="button">記録</button>
+            </div>
+            <h3 class="text-lg font-semibold mb-2">補充記録リスト</h3>
+            <table id="replenishmentTable">
+                <thead>
+                    <tr>
+                        <th>物品名</th>
+                        <th>数量</th>
+                        <th>日付</th>
+                        <th>担当者</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <!-- データベースタブ -->
+        <div id="database" class="tab-content">
+            <h2 class="text-xl font-semibold mb-4">データベース</h2>
+            <div class="bg-gray-50 p-6 rounded-lg mb-6 shadow-inner">
+                <div class="input-group">
+                    <label for="dbType">表示データ:</label>
+                    <select id="dbType">
+                        <option value="usageTrend">消費傾向</option>
+                        <option value="costAnalysis">コスト分析</option>
+                    </select>
+                </div>
+                <button id="showDbDataBtn" class="button">表示</button>
+            </div>
+            <div id="dbOutput" class="mt-4"></div>
+        </div>
+
+        <!-- 全物品リストタブ（写真付きカタログ） -->
+        <div id="photo-list" class="tab-content">
+            <h2 class="text-xl font-semibold mb-4">全物品リスト (カタログ)</h2>
+            <div class="bg-gray-50 p-6 rounded-lg mb-6 shadow-inner">
+                <h3 class="text-lg font-semibold mb-2" id="catalogFormTitle">物品の追加</h3>
+                <div class="input-group">
+                    <label for="catalogItemName">物品名:</label>
+                    <input type="text" id="catalogItemName">
+                </div>
+                <div class="input-group">
+                    <label for="catalogItemPhoto">写真URL:</label>
+                    <input type="text" id="catalogItemPhoto">
+                </div>
+                <button id="saveCatalogItemBtn" class="button">保存</button>
+                <button id="cancelEditBtn" class="button bg-gray-400 hover:bg-gray-500 hidden">キャンセル</button>
+            </div>
+            <h3 class="text-lg font-semibold mb-2">登録済み物品リスト</h3>
+            <div id="catalogItemsGrid" class="photo-grid"></div>
+        </div>
+
+        <p id="userIdDisplay" class="text-center text-sm text-gray-500 mt-6"></p>
+        <div class="flex justify-center mt-4">
+            <button id="logoutBtn" class="button bg-red-500 hover:bg-red-600">ログアウト</button>
+        </div>
+    </div>
+
+    <script type="module">
+        // 物品管理用の在庫データ（在庫数、場所など）
+        let items = [
+            // サンプルデータ
+            { name: "テーピング", category: "消耗品", quantity: 15, alertCount: 5, price: 50, location: "救急箱" },
+            { name: "アイシングバッグ", category: "備品", quantity: 3, alertCount: 1, price: 1200, location: "用具棚" }
+        ];
+
+        // 全物品リスト用のカタログデータ（名前と写真URL）
+        let catalogItems = [
+            { name: "テーピング", photo: "https://placehold.co/200x150/e2e8f0/64748b?text=テーピング" },
+            { name: "アイシングバッグ", photo: "https://placehold.co/200x150/e2e8f0/64748b?text=アイシングバッグ" }
+        ];
+
+        let injuries = [
+            { name: "足首の捻挫", items: ["テーピング", "アイシングバッグ"] },
+        ];
+        let usageLogs = [];
+        let replenishmentLogs = [];
+        let editingIndex = -1;
+        let editingItemIndex = -1;
+
+        // タブ切り替えのロジックを修正
+        document.querySelectorAll('.tab-button').forEach(button => {
+            button.addEventListener('click', (e) => {
+                const tabId = e.target.dataset.tab;
+                
+                // すべてのタブボタンとコンテンツを非アクティブにする
+                document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+                
+                // クリックされたボタンと対応するコンテンツをアクティブにする
+                e.target.classList.add('active');
+                document.getElementById(tabId).classList.add('active');
+                
+                // 表示するタブに応じてテーブルを再描画
+                renderTables();
+            });
+        });
+
+        // すべてのイベントリスナーをアタッチする関数を定義
+        function attachItemListeners() {
+            document.querySelectorAll('.editItemBtn').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    editingItemIndex = parseInt(e.target.dataset.index, 10);
+                    const itemToEdit = items[editingItemIndex];
+                    document.getElementById('itemName').value = itemToEdit.name;
+                    document.getElementById('itemCategory').value = itemToEdit.category || '';
+                    document.getElementById('itemQuantity').value = itemToEdit.quantity;
+                    document.getElementById('itemAlertCount').value = itemToEdit.alertCount;
+                    document.getElementById('itemPrice').value = itemToEdit.price || '';
+                    document.getElementById('itemLocation').value = itemToEdit.location || '';
+                    document.getElementById('itemFormTitle').textContent = '在庫の編集';
+                    document.getElementById('saveItemBtn').textContent = '更新';
+                    document.getElementById('cancelItemEditBtn').classList.remove('hidden');
+                });
+            });
+
+            document.querySelectorAll('.deleteItemBtn').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const index = parseInt(e.target.dataset.index, 10);
+                    // 確認メッセージをカスタムUIで表示
+                    showCustomDialog(`${items[index].name}を在庫リストから削除してもよろしいですか？`, () => {
+                        items.splice(index, 1);
+                        renderTables();
+                    });
+                });
+            });
+        }
+        
+        function attachCatalogListeners() {
+            document.querySelectorAll('.edit-btn').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    editingIndex = parseInt(e.target.dataset.index, 10);
+                    const itemToEdit = catalogItems[editingIndex];
+                    document.getElementById('catalogItemName').value = itemToEdit.name;
+                    document.getElementById('catalogItemPhoto').value = itemToEdit.photo;
+                    document.getElementById('catalogFormTitle').textContent = '物品の編集';
+                    document.getElementById('saveCatalogItemBtn').textContent = '更新';
+                    document.getElementById('cancelEditBtn').classList.remove('hidden');
+                });
+            });
+
+            document.querySelectorAll('.delete-btn').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const index = parseInt(e.target.dataset.index, 10);
+                    // 確認メッセージをカスタムUIで表示
+                    showCustomDialog(`${catalogItems[index].name}を全物品リストから削除してもよろしいですか？`, () => {
+                        catalogItems.splice(index, 1);
+                        renderTables();
+                    });
+                });
+            });
+        }
+
+        function attachInjuryListeners() {
+            document.querySelectorAll('.deleteInjuryBtn').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const index = parseInt(e.target.dataset.index, 10);
+                    // 確認メッセージをカスタムUIで表示
+                    showCustomDialog(`${injuries[index].name}を怪我リストから削除してもよろしいですか？`, () => {
+                        injuries.splice(index, 1);
+                        renderTables();
+                    });
+                });
+            });
+        }
+
+        // カスタムダイアログの実装
+        function showCustomDialog(message, onConfirm) {
+            // ダイアログUIを作成し、表示する
+            const dialog = document.createElement('div');
+            dialog.classList.add('fixed', 'inset-0', 'bg-gray-600', 'bg-opacity-50', 'flex', 'items-center', 'justify-center', 'z-50');
+            dialog.innerHTML = `
+                <div class="bg-white p-6 rounded-lg shadow-xl max-w-sm w-full">
+                    <p class="mb-4">${message}</p>
+                    <div class="flex justify-end space-x-2">
+                        <button id="cancel-dialog" class="button bg-gray-400 hover:bg-gray-500">キャンセル</button>
+                        <button id="confirm-dialog" class="button bg-red-500 hover:bg-red-600">削除</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(dialog);
+
+            document.getElementById('confirm-dialog').addEventListener('click', () => {
+                onConfirm();
+                dialog.remove();
+            });
+
+            document.getElementById('cancel-dialog').addEventListener('click', () => {
+                dialog.remove();
+            });
+        }
+        
+        function renderTables() {
+            renderItemsTable();
+            renderInjuriesTable();
+            renderUsageTable();
+            renderReplenishmentTable();
+            renderCatalogItems();
+            updateAllInputDatalists();
+        }
+
+        // 物品管理タブの在庫リスト描画
+        function renderItemsTable() {
+            const itemsTableBody = document.querySelector('#itemsTable tbody');
+            itemsTableBody.innerHTML = '';
+            items.forEach((item, index) => {
+                const row = document.createElement('tr');
+                if (item.quantity <= item.alertCount) {
+                    row.classList.add('alert-row');
+                }
+                row.innerHTML = `
+                    <td>${item.name}</td>
+                    <td>${item.category}</td>
+                    <td>${item.quantity}</td>
+                    <td>${item.alertCount}</td>
+                    <td>${item.price}</td>
+                    <td>${item.location}</td>
+                    <td class="item-action-buttons">
+                        <button class="editItemBtn text-sm text-indigo-600 hover:underline" data-index="${index}">編集</button>
+                        <button class="deleteItemBtn text-sm text-red-600 hover:underline" data-index="${index}">削除</button>
+                    </td>
+                `;
+                itemsTableBody.appendChild(row);
+            });
+            attachItemListeners();
+        }
+        
+        // 全物品リストタブのカタログ描画
+        function renderCatalogItems() {
+            const catalogGrid = document.getElementById('catalogItemsGrid');
+            catalogGrid.innerHTML = '';
+            catalogItems.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.classList.add('photo-card');
+                card.innerHTML = `
+                    <img src="${item.photo}" alt="${item.name}" onerror="this.onerror=null;this.src='https://placehold.co/200x150/e2e8f0/64748b?text=No+Image';">
+                    <h4 class="font-semibold">${item.name}</h4>
+                    <div class="catalog-buttons">
+                        <button class="edit-btn" data-index="${index}">編集</button>
+                        <button class="delete-btn" data-index="${index}">削除</button>
+                    </div>
+                `;
+                catalogGrid.appendChild(card);
+            });
+            attachCatalogListeners();
+        }
+
+        // 怪我・応急処置テーブルの描画
+        function renderInjuriesTable() {
+            const injuriesTableBody = document.querySelector('#injuriesTable tbody');
+            injuriesTableBody.innerHTML = '';
+            injuries.forEach((injury, index) => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${injury.name}</td>
+                    <td>${injury.items.join(', ')}</td>
+                    <td>
+                        <button class="deleteInjuryBtn text-sm text-red-600 hover:underline" data-index="${index}">削除</button>
+                    </td>
+                `;
+                injuriesTableBody.appendChild(row);
+            });
+            attachInjuryListeners();
+        }
+
+        // 使用記録テーブルの描画
+        function renderUsageTable() {
+            const usageTableBody = document.querySelector('#usageTable tbody');
+            usageTableBody.innerHTML = '';
+            usageLogs.forEach(log => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${log.item}</td>
+                    <td>${log.quantity}</td>
+                    <td>${log.date}</td>
+                    <td>${log.type}</td>
+                    <td>${log.person}</td>
+                `;
+                usageTableBody.appendChild(row);
+            });
+        }
+
+        // 補充記録テーブルの描画
+        function renderReplenishmentTable() {
+            const replenishmentTableBody = document.querySelector('#replenishmentTable tbody');
+            replenishmentTableBody.innerHTML = '';
+            replenishmentLogs.forEach(log => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${log.item}</td>
+                    <td>${log.quantity}</td>
+                    <td>${log.date}</td>
+                    <td>${log.person}</td>
+                `;
+                replenishmentTableBody.appendChild(row);
+            });
+        }
+
+        // datalistの更新（全物品リストから取得）
+        function updateAllInputDatalists() {
+            const itemNames = catalogItems.map(item => item.name);
+            const usageDatalist = document.getElementById('usageItemNames');
+            const replenishDatalist = document.getElementById('replenishItemNames');
+            const stockDatalist = document.getElementById('itemNamesForStock');
+            
+            usageDatalist.innerHTML = '';
+            replenishDatalist.innerHTML = '';
+            stockDatalist.innerHTML = '';
+
+            itemNames.forEach(name => {
+                const option1 = document.createElement('option');
+                option1.value = name;
+                usageDatalist.appendChild(option1);
+
+                const option2 = document.createElement('option');
+                option2.value = name;
+                replenishDatalist.appendChild(option2);
+
+                const option3 = document.createElement('option');
+                option3.value = name;
+                stockDatalist.appendChild(option3);
+            });
+        }
+        
+        // 物品管理フォームの保存・更新
+        document.getElementById('saveItemBtn').addEventListener('click', () => {
+            const name = document.getElementById('itemName').value;
+            const quantity = parseInt(document.getElementById('itemQuantity').value, 10);
+            const alertCount = parseInt(document.getElementById('itemAlertCount').value, 10);
+            const category = document.getElementById('itemCategory').value;
+            const price = parseFloat(document.getElementById('itemPrice').value);
+            const location = document.getElementById('itemLocation').value;
+
+            if (!name || isNaN(quantity) || isNaN(alertCount)) {
+                // カスタムダイアログを使用
+                showCustomDialog('物品名、在庫数、アラート数を入力してください。', () => {});
+                return;
+            }
+
+            if (editingItemIndex !== -1) {
+                // 編集モード
+                items[editingItemIndex] = { name, quantity, alertCount, category, price, location };
+                editingItemIndex = -1;
+            } else {
+                // 新規追加モード
+                const existingItem = items.find(item => item.name === name);
+                if (existingItem) {
+                    // カスタムダイアログを使用
+                    showCustomDialog('この物品は既に在庫リストに登録されています。編集する場合は既存のものを選択してください。', () => {});
+                    return;
+                }
+                items.push({ name, quantity, alertCount, category, price, location });
+            }
+
+            document.getElementById('itemName').value = '';
+            document.getElementById('itemCategory').value = '';
+            document.getElementById('itemQuantity').value = '';
+            document.getElementById('itemAlertCount').value = '';
+            document.getElementById('itemPrice').value = '';
+            document.getElementById('itemLocation').value = '';
+            document.getElementById('itemFormTitle').textContent = '在庫の追加・更新';
+            document.getElementById('saveItemBtn').textContent = '保存';
+            document.getElementById('cancelItemEditBtn').classList.add('hidden');
+            renderTables();
+        });
+
+        // 物品管理フォームにカタログ情報を自動入力
+        document.getElementById('itemName').addEventListener('change', (e) => {
+            const selectedItem = catalogItems.find(item => item.name === e.target.value);
+            if (selectedItem) {
+                // カタログ情報から自動入力
+                // 在庫数は0にリセット
+                document.getElementById('itemQuantity').value = '0';
+                document.getElementById('itemAlertCount').value = '0';
+            } else {
+                // 未登録の物品が入力された場合、入力をクリア
+                document.getElementById('itemCategory').value = '';
+                document.getElementById('itemQuantity').value = '';
+                document.getElementById('itemAlertCount').value = '';
+                document.getElementById('itemPrice').value = '';
+                document.getElementById('itemLocation').value = '';
+            }
+        });
+
+        // 全物品リストタブでの物品保存・更新
+        document.getElementById('saveCatalogItemBtn').addEventListener('click', () => {
+            const name = document.getElementById('catalogItemName').value;
+            const photo = document.getElementById('catalogItemPhoto').value;
+
+            if (!name) {
+                // カスタムダイアログを使用
+                showCustomDialog('物品名を入力してください。', () => {});
+                return;
+            }
+            
+            if (editingIndex !== -1) {
+                // 編集モード
+                catalogItems[editingIndex].name = name;
+                catalogItems[editingIndex].photo = photo;
+                editingIndex = -1;
+            } else {
+                // 新規追加モード
+                // 既に登録済みかチェック
+                const existingItem = catalogItems.find(item => item.name === name);
+                if (existingItem) {
+                    // カスタムダイアログを使用
+                    showCustomDialog('この物品は既に登録されています。編集する場合は既存のものを選択してください。', () => {});
+                    return;
+                }
+                catalogItems.push({ name, photo });
+            }
+
+            document.getElementById('catalogItemName').value = '';
+            document.getElementById('catalogItemPhoto').value = '';
+            document.getElementById('catalogFormTitle').textContent = '物品の追加';
+            document.getElementById('saveCatalogItemBtn').textContent = '保存';
+            document.getElementById('cancelEditBtn').classList.add('hidden');
+            renderTables();
+        });
+
+        // 怪我を保存
+        document.getElementById('saveInjuryBtn').addEventListener('click', () => {
+            const name = document.getElementById('injuryName').value;
+            const requiredItems = document.getElementById('requiredItems').value.split(',').map(item => item.trim());
+            if (!name || requiredItems.length === 0) return;
+            injuries.push({ name, items: requiredItems });
+            document.getElementById('injuryName').value = '';
+            document.getElementById('requiredItems').value = '';
+            renderTables();
+        });
+
+        // 活動計画の計算
+        document.getElementById('calculatePlanBtn').addEventListener('click', () => {
+            const injuredCount = parseInt(document.getElementById('injuredCount').value, 10);
+            if (isNaN(injuredCount) || injuredCount < 0) return;
+
+            const requiredItems = {};
+            injuries.forEach(injury => {
+                if (injury.items && Array.isArray(injury.items)) {
+                    injury.items.forEach(item => {
+                        requiredItems[item] = (requiredItems[item] || 0) + 1;
+                    });
+                }
+            });
+
+            const planTableBody = document.querySelector('#planTable tbody');
+            planTableBody.innerHTML = '';
+            for (const item in requiredItems) {
+                const row = document.createElement('tr');
+                const neededQuantity = requiredItems[item] * injuredCount;
+                row.innerHTML = `<td>${item}</td><td>${neededQuantity}</td>`;
+                planTableBody.appendChild(row);
+            }
+        });
+
+        // 使用記録を記録
+        document.getElementById('logUsageBtn').addEventListener('click', () => {
+            const item = document.getElementById('usageItem').value;
+            const quantity = parseInt(document.getElementById('usageQuantity').value, 10);
+            const date = document.getElementById('usageDate').value;
+            const type = document.getElementById('usageType').value;
+            const person = document.getElementById('usagePerson').value;
+
+            if (!item || isNaN(quantity) || !date || !person) return;
+            
+            const foundItem = items.find(i => i.name === item);
+            if (foundItem) {
+                foundItem.quantity -= quantity;
+            } else {
+                // カスタムダイアログを使用
+                showCustomDialog('この物品は在庫リストに登録されていません。', () => {});
+                return;
+            }
+
+            usageLogs.push({
+                item, quantity, date, type, person
+            });
+            
+            document.getElementById('usageItem').value = '';
+            document.getElementById('usageQuantity').value = '';
+            document.getElementById('usageDate').value = '';
+            document.getElementById('usagePerson').value = '';
+
+            renderTables();
+        });
+
+        // 補充記録を記録
+        document.getElementById('logReplenishmentBtn').addEventListener('click', () => {
+            const item = document.getElementById('replenishItem').value;
+            const quantity = parseInt(document.getElementById('replenishQuantity').value, 10);
+            const date = document.getElementById('replenishDate').value;
+            const person = document.getElementById('replenishPerson').value;
+            
+            if (!item || isNaN(quantity) || !date || !person) return;
+
+            const foundItem = items.find(i => i.name === item);
+            if (foundItem) {
+                foundItem.quantity += quantity;
+            } else {
+                // カスタムダイアログを使用
+                showCustomDialog('この物品は在庫リストに登録されていません。', () => {});
+                return;
+            }
+            
+            replenishmentLogs.push({
+                item, quantity, date, person
+            });
+
+            document.getElementById('replenishItem').value = '';
+            document.getElementById('replenishQuantity').value = '';
+            document.getElementById('replenishDate').value = '';
+            document.getElementById('replenishPerson').value = '';
+
+            renderTables();
+        });
+
+        // データベースのデータをテーブルで表示
+        function renderDatabaseData(type) {
+            const outputDiv = document.getElementById('dbOutput');
+            let tableHtml = '';
+
+            if (type === 'usageTrend') {
+                const usageCount = {};
+                usageLogs.forEach(log => {
+                    usageCount[log.item] = (usageCount[log.item] || 0) + log.quantity;
+                });
+
+                tableHtml = `
+                    <h3 class="text-lg font-semibold mb-2">消費傾向 (使用回数)</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>物品名</th>
+                                <th>使用回数</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${Object.keys(usageCount).map(item => `
+                                <tr>
+                                    <td>${item}</td>
+                                    <td>${usageCount[item]}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+            } else if (type === 'costAnalysis') {
+                const cost = {};
+                usageLogs.forEach(log => {
+                    const item = items.find(i => i.name === log.item);
+                    if (item) {
+                        const totalCost = log.quantity * item.price;
+                        cost[log.item] = (cost[log.item] || 0) + totalCost;
+                    }
+                });
+
+                tableHtml = `
+                    <h3 class="text-lg font-semibold mb-2">コスト分析 (総コスト)</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>物品名</th>
+                                <th>総コスト (円)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${Object.keys(cost).map(item => `
+                                <tr>
+                                    <td>${item}</td>
+                                    <td>${cost[item]}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+            }
+            outputDiv.innerHTML = tableHtml;
+        }
+
+        // データベース表示ボタン
+        document.getElementById('showDbDataBtn').addEventListener('click', () => {
+            const dbType = document.getElementById('dbType').value;
+            renderDatabaseData(dbType);
+        });
+        
+        // カタログのキャンセルボタンのイベントリスナー
+        document.getElementById('cancelEditBtn').addEventListener('click', () => {
+            editingIndex = -1;
+            document.getElementById('catalogItemName').value = '';
+            document.getElementById('catalogItemPhoto').value = '';
+            document.getElementById('catalogFormTitle').textContent = '物品の追加';
+            document.getElementById('saveCatalogItemBtn').textContent = '保存';
+            document.getElementById('cancelEditBtn').classList.add('hidden');
+        });
+
+        // 在庫リストのキャンセルボタンのイベントリスナー
+        document.getElementById('cancelItemEditBtn').addEventListener('click', () => {
+            editingItemIndex = -1;
+            document.getElementById('itemName').value = '';
+            document.getElementById('itemCategory').value = '';
+            document.getElementById('itemQuantity').value = '';
+            document.getElementById('itemAlertCount').value = '';
+            document.getElementById('itemPrice').value = '';
+            document.getElementById('itemLocation').value = '';
+            document.getElementById('itemFormTitle').textContent = '在庫の追加・更新';
+            document.getElementById('saveItemBtn').textContent = '保存';
+            document.getElementById('cancelItemEditBtn').classList.add('hidden');
+        });
+        
+        // アプリケーションの開始
+        window.onload = renderTables;
+    </script>
+</body>
+</html>
+
+
